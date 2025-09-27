@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title> Sucesiones Interactivas </title>
+
+    <style>
+        :root{--bg:#0f1724;--card:#0b1220;--accent:#60a5fa;--muted:#9aa8bf}
+
+        html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+        
+        body{background:linear-gradient(180deg,#071022 0%, #071733 100%);color:#e6eef8;padding:18px}
+        
+        main{max-width:1550px;margin:0 auto;display:grid;grid-template-columns:450px 1fr;gap:18px}
+        
+        section.card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,.6);}
+        
+        h1{font-size:25px;margin:0 0 8px}
+        
+        label{display:block;font-size:20px;color:var(--muted);margin-top:8px}
+        
+        input[type="number"], input[type="text"], select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:18px}
+        
+        .row{display:flex;gap:8px}
+        
+        button{background:var(--accent);border:none;color:#04233f;padding:11px 15px;border-radius:10px;cursor:pointer;margin-top:10px;font-size: 18px;}
+        
+        .small{font-size:13px;color:var(--muted);font-size: 20px;}
+        
+        canvas{background:#ffffff;border-radius:6px;display:block;width:100%;height:650px}
+        
+        .hint{font-size:12px;color:var(--muted);margin-top:6px}
+        
+        pre{white-space:pre-wrap}
+        
+        .warn{color:#fca5a5;margin-top:8px}
+    </style>
+    
+</head>
+
+<body>
+
+    <main>
+
+        <!-- Panel de edición y parámetros -->
+        <section class="card">
+            <header>
+                <h1>Editor de Sucesiones</h1>
+            </header>
+
+            <p class="small">Escribe la <strong>fórmula</strong> usando <strong><code>n</code></strong> como variable. Ejemplos: <code>n^2 - 3*n + 2</code>, <code>sin(n)</code>, <code>1/(n+1)</code>.</p>
+
+            <label for="formulaInput">Fórmula</label>
+            <input id="formulaInput" type="text" placeholder="p.ej. (n+1)*2 - 3" />
+
+            <label for="startIndex">Índice inicial (startIndex)</label>
+            <input id="startIndex" type="number" value="0" />
+
+            <label for="Ninput">N (cuántos elementos generar)</label>
+            <input id="Ninput" type="number" value="20" min="1" />
+
+            <label for="visibleInput">Elementos visibles en la gráfica</label>
+            <input id="visibleInput" type="number" value="10" min="1" />
+
+            <label for="zoom">Zoom (factor)</label>
+            <input id="zoom" type="range" min="20" max="400" value="100" />
+
+            <div class="row">
+                <button id="generateBtn">Generar</button>
+                <button id="clearBtn" style="background:#334155;color:#e6eef8">Limpiar</button>
+            </div>
+
+            <p class="hint">Opciones rápidas: funciones de Math disponibles (<code>sin</code>, <code>cos</code>, <code>sqrt</code>, etc.).</p>
+            <aside id="warnings" class="warn"></aside>
+
+            <hr style="opacity:.06;margin:12px 0" />
+
+            <label for="elementsArea">Lista de elementos</label>
+            <pre id="elementsArea" style="max-height:220px;overflow:auto;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size: 18px;"></pre>
+
+        </section>
+
+        <!-- Panel de gráfica -->
+
+        <section class="card">
+
+            <header style="display:flex;justify-content:space-between;align-items:center">
+
+                <h1>Gráfica cartesiana</h1>
+                <p class="small">Puntos = elementos; Ajustar <em>Elementos visibles</em> y <em>Zoom</em>.</p>
+            
+            </header>
+
+            <canvas id="plotCanvas"></canvas>
+            <footer style="display:flex;gap:12px;margin-top:8px;align-items:center">
+
+                <label class="small">Color: <input id="pointColor" type="color" value="#1f78b4" /></label>
+                
+                <label class="small"> Conectar: 
+                
+                    <select id="connMode">
+                        
+                        <option value="none">No</option>
+                        <option value="straight">Recta</option>
+                        <option value="curve">Curva</option>
+                        
+                    </select>
+                
+                </label>
+
+                <!-- Valor hipotético y tendencia -->
+
+                <hr style="opacity:.06;margin:12px 0" />
+                <label>Valor hipotético (n = 0)</label>
+
+                    <div id="hypotheticalArea" style="background:rgba(255,255,255,0.02);padding:8px;border-radius:4px;margin-bottom:8px;font-size:20px;"></div>
+                
+                <label>Tendencia de la sucesión</label>
+                    
+                    <div id="tendencyArea" style="background:rgba(255,255,255,0.02);padding:8px;border-radius:4px;font-size:20px;"></div>
+            
+            
+            </footer>
+        
+        </section>
+    </main>
+
+    <script>
+        
+        const qs = s => document.querySelector(s)
+        const formulaInput = qs('#formulaInput')
+        const startIndex = qs('#startIndex')
+        const Ninput = qs('#Ninput')
+        const visibleInput = qs('#visibleInput')
+        const zoomInput = qs('#zoom')
+        const generateBtn = qs('#generateBtn')
+        const clearBtn = qs('#clearBtn')
+        const elementsArea = qs('#elementsArea')
+        const warnings = qs('#warnings')
+        const canvas = qs('#plotCanvas')
+        const ctx = canvas.getContext('2d')
+        const pointColor = qs('#pointColor')
+        const connMode = qs('#connMode')
+        const hypoDiv = qs('#hypotheticalArea')
+        const tendencyDiv = qs('#tendencyArea')
+
+        function fitCanvas(){
+        const rect = canvas.getBoundingClientRect()
+        const DPR = window.devicePixelRatio || 1
+        canvas.width = Math.floor(rect.width * DPR)
+        canvas.height = Math.floor(rect.height * DPR)
+        ctx.setTransform(DPR,0,0,DPR,0,0)
+        }
+        window.addEventListener('resize', ()=>{ fitCanvas(); drawPlot() })
+
+        function sanitizeExpression(expr){
+        if(!expr) throw new Error('Expresión vacía')
+        const forbidden = /(window|document|fetch|eval|Function\(|constructor|require\(|process|import\s|while\(|for\(|=>)/i
+        if(forbidden.test(expr)) throw new Error('Token no permitido')
+        return expr.replace(/\^/g, '**')
+        }
+        function makeEvaluator(expr){
+        const s = sanitizeExpression(expr)
+        return new Function('n', `with (Math) { return (${s}); }`)
+        }
+
+        let currentSequence = []
+        let evaluator = null
+
+        function generateSequence(){
+        warnings.textContent = ''
+        const expr = formulaInput.value.trim()
+        if(!expr){ warnings.textContent = 'Introduce una fórmula.'; return }
+        try{ evaluator = makeEvaluator(expr) } catch(e){ warnings.textContent = e.message; return }
+
+        const start = Number(startIndex.value) || 0
+        const N = Math.max(1, Number(Ninput.value) || 0)
+        currentSequence = []
+        let invalid = 0
+        for(let i=0;i<N;i++){
+            const n = start + i
+            let val
+            try{ val = evaluator(n) }catch(e){ val = NaN }
+            if(typeof val!=='number' || !isFinite(val)){ val=null; invalid++ }
+            currentSequence.push({n,value:val})
+        }
+        if(invalid>0) warnings.textContent = `${invalid} valores no finitos fueron ignorados.`
+        renderElements()
+        showHypothetical()
+        showTendency()
+        drawPlot()
+        }
+
+        function renderElements(){
+        if(!currentSequence.length){ elementsArea.textContent='Sin elementos.'; return }
+            elementsArea.innerHTML = currentSequence
+            .map(p => `<div>n=${p.n} → ${p.value===null ? 'NaN' : Math.round(p.value)}</div>`)
+            .join("");
+        }
+
+        function showHypothetical(){
+        if(!evaluator){ hypoDiv.textContent=''; return }
+        try{
+            const v = evaluator(0)
+            hypoDiv.textContent = `a(0) = ${v}`
+        }catch{ hypoDiv.textContent='No se pudo calcular a(0)' }
+        }
+
+        function showTendency(){
+        if(currentSequence.length<5){ tendencyDiv.textContent='Insuficientes datos'; return }
+        const last = currentSequence.slice(-5).map(p=>p.value).filter(v=>v!==null)
+        if(last.length<5){ tendencyDiv.textContent='Valores inválidos'; return }
+        const diffs = last.slice(1).map((v,i)=>v-last[i])
+        const avgDiff = diffs.reduce((a,b)=>a+b,0)/diffs.length
+        if(Math.abs(avgDiff)<1e-6){ tendencyDiv.textContent=`Tiende a ${last[last.length-1]}` }
+        else if(avgDiff>0){ tendencyDiv.textContent='Tiende a +∞' }
+        else if(avgDiff<0){ tendencyDiv.textContent='Tiende a -∞' }
+        else{ tendencyDiv.textContent='No definida' }
+        }
+
+        function drawPlot(){
+        fitCanvas()
+        const W = canvas.width / (window.devicePixelRatio||1)
+        const H = canvas.height / (window.devicePixelRatio||1)
+        ctx.clearRect(0,0,W,H)
+
+        const pad = 50, plotW = W-pad*2, plotH = H-pad*2
+        const visible = Math.max(1, Number(visibleInput.value)||1)
+        const slice = currentSequence.slice(0,visible)
+        const vals = slice.map(p=>p.value).filter(v=>v!==null)
+        let ymin=-1,ymax=1
+        if(vals.length){ ymin=Math.min(...vals); ymax=Math.max(...vals); if(ymin===ymax){ ymin--; ymax++; } }
+
+        const baseStep = visible>1 ? plotW/(visible-1):plotW/2
+        let step = baseStep*(Number(zoomInput.value)/100)
+        if(step*(visible-1)>plotW) step=baseStep
+        step=Math.max(8,step)
+
+        const ox=pad, oy=pad
+
+        // Ejes
+        ctx.strokeStyle='#9aa8bf'; ctx.lineWidth=1
+        ctx.beginPath()
+        ctx.moveTo(ox,oy+plotH); ctx.lineTo(ox+plotW,oy+plotH)
+        ctx.moveTo(ox,oy); ctx.lineTo(ox,oy+plotH); ctx.stroke()
+
+        // Eje Y ticks
+        ctx.fillStyle='#000'; ctx.font='12px sans-serif'; ctx.textAlign='right'
+        for(let i=0;i<=6;i++){
+            const t=i/6, val=ymin+(ymax-ymin)*(1-t), y=oy+plotH*t
+            ctx.beginPath(); ctx.moveTo(ox-6,y); ctx.lineTo(ox,y); ctx.stroke()
+            ctx.fillText(Math.round(val), ox-10, y+4)
+        }
+        // Eje X
+        ctx.textAlign='center'; ctx.fillStyle='#000'
+        for(let i=0;i<slice.length;i++){
+            const px=ox+i*step, py=oy+plotH
+            ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px,py+6); ctx.stroke()
+            ctx.fillText(slice[i].n,px,py+20)
+        }
+
+        // Puntos
+        const pts=[]
+        for(let i=0;i<slice.length;i++){
+            const p=slice[i]; if(p.value===null) continue
+            const px=ox+i*step, norm=(p.value-ymin)/(ymax-ymin), py=oy+plotH*(1-norm)
+            pts.push({x:px,y:py,val:p.value})
+        }
+        if(connMode.value!=='none' && pts.length>1){
+            ctx.beginPath(); ctx.lineWidth=1.6; ctx.strokeStyle='#ef4444'
+            ctx.moveTo(pts[0].x,pts[0].y)
+            if(connMode.value==='straight'){ for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y) }
+            else{ for(let i=1;i<pts.length;i++){ const prev=pts[i-1],cur=pts[i]; const cx=(prev.x+cur.x)/2,cy=(prev.y+cur.y)/2; ctx.quadraticCurveTo(prev.x,prev.y,cx,cy) } }
+            ctx.stroke()
+        }
+        ctx.fillStyle=pointColor.value; ctx.strokeStyle='#031427'
+        for(const p of pts){
+            ctx.beginPath(); ctx.arc(p.x,p.y,6,0,Math.PI*2); ctx.fill(); ctx.stroke()
+            ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.fillStyle='#000'
+            ctx.fillText(Math.round(p.val), p.x, p.y-10)
+            ctx.fillStyle=pointColor.value
+        }
+        }
+
+        generateBtn.addEventListener('click', generateSequence)
+        clearBtn.addEventListener('click', ()=>{ formulaInput.value=''; elementsArea.textContent=''; hypoDiv.textContent=''; tendencyDiv.textContent=''; currentSequence=[]; warnings.textContent=''; drawPlot() })
+
+        // Demo inicial
+        formulaInput.value='n^2 - 3*n + 2'; startIndex.value='0'; Ninput.value=20; visibleInput.value=10
+        fitCanvas(); generateSequence()
+    
+    </script>
+
+</body>
+
+</html>
